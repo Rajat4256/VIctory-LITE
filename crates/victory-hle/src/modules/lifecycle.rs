@@ -111,6 +111,7 @@ pub extern "system" fn CreateWindowExW(
     param: *const c_void,
 ) -> HWND {
     let (x, y, width, height) = fit(parent, x, y, width, height);
+    let (style, x, y, width, height) = borderless(parent, style, x, y, width, height);
     // SAFETY: the title's own arguments, forwarded (the size fitted).
     let hwnd = unsafe {
         wm::CreateWindowExW(
@@ -137,6 +138,7 @@ pub extern "system" fn CreateWindowExA(
     param: *const c_void,
 ) -> HWND {
     let (x, y, width, height) = fit(parent, x, y, width, height);
+    let (style, x, y, width, height) = borderless(parent, style, x, y, width, height);
     // SAFETY: the title's own arguments, forwarded (the size fitted).
     let hwnd = unsafe {
         wm::CreateWindowExA(
@@ -145,6 +147,38 @@ pub extern "system" fn CreateWindowExA(
     };
     hook(hwnd);
     hwnd
+}
+
+/// `VICTORY_BORDERLESS=1`: the title's captioned top-level window becomes a
+/// borderless window covering the whole primary screen (what the swap chain
+/// shows is stretched to it), so the game fills the screen without the
+/// exclusive full-screen mode of Alt+Enter.
+fn borderless(
+    parent: HWND,
+    style: u32,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) -> (u32, i32, i32, i32, i32) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let on = *ON.get_or_init(|| matches!(std::env::var("VICTORY_BORDERLESS").as_deref(), Ok("1")));
+    if !on || !parent.is_null() || style & wm::WS_CAPTION != wm::WS_CAPTION {
+        return (style, x, y, width, height);
+    }
+    // SAFETY: plain queries of the primary screen's size.
+    let (screen_w, screen_h) = unsafe {
+        (
+            wm::GetSystemMetrics(wm::SM_CXSCREEN),
+            wm::GetSystemMetrics(wm::SM_CYSCREEN),
+        )
+    };
+    if screen_w <= 0 || screen_h <= 0 {
+        return (style, x, y, width, height);
+    }
+    tracing::info!(width, height, screen_w, screen_h, "title window made borderless");
+    let style = (style & !wm::WS_OVERLAPPEDWINDOW) | wm::WS_POPUP;
+    (style, 0, 0, screen_w, screen_h)
 }
 
 /// A console title sizes its window to its render target (
