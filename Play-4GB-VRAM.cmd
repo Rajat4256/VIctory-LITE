@@ -6,11 +6,8 @@ if /i "%~1"=="8gb" (
   echo [VIctory LITE] 8 GB RAM ultra-low memory profile active.
   if not defined VICTORY_DYNAMIC_SLOTS set "VICTORY_DYNAMIC_SLOTS=262144"
   if not defined VICTORY_TEXTURE_STAGE_MB set "VICTORY_TEXTURE_STAGE_MB=64"
-  if not defined VICTORY_TEXTURE_MAX_DIM set "VICTORY_TEXTURE_MAX_DIM=256"
   if not defined VICTORY_CARD_BUFFERS_MB set "VICTORY_CARD_BUFFERS_MB=128"
-  if not defined VICTORY_WINDOW_KB set "VICTORY_WINDOW_KB=256"
-  if not defined VICTORY_WINDOW_IDLE_MS set "VICTORY_WINDOW_IDLE_MS=1000"
-  if not defined VICTORY_LIBRARY_IDLE_MS set "VICTORY_LIBRARY_IDLE_MS=15000"
+  if not defined VICTORY_WINDOW_IDLE_MS set "VICTORY_WINDOW_IDLE_MS=1500"
   if not defined VICTORY_SEND_SPARE_MB set "VICTORY_SEND_SPARE_MB=16"
 )
 
@@ -86,7 +83,8 @@ if not exist "%runner%" (
 )
 
 :have_runner
-if not defined VICTORY_CACHE_DIR set "VICTORY_CACHE_DIR=%LOCALAPPDATA%\VIctory\cache-pareto"
+rem Same folder that "victory.exe shaders" fills by default, so preloaded shaders are found.
+if not defined VICTORY_CACHE_DIR set "VICTORY_CACHE_DIR=%LOCALAPPDATA%\victory\cache"
 if not exist "%VICTORY_CACHE_DIR%" (
   echo [VIctory LITE] Notice: shader cache at "%VICTORY_CACHE_DIR%" does not exist yet.
   echo [VIctory LITE] The first launch translates shaders on demand - expect a black screen
@@ -98,6 +96,8 @@ rem --- Display & Render Scale: 1080p native menus/loading, 960x540 3D scene ---
 if not defined VICTORY_DISPLAY_MODE set "VICTORY_DISPLAY_MODE=1920x1080"
 if not defined VICTORY_RENDER_SCALE set "VICTORY_RENDER_SCALE=0.5"
 if not defined VICTORY_OWN_UPSCALER set "VICTORY_OWN_UPSCALER=1"
+rem Borderless full-screen window (needs the fullscreen patch); set VICTORY_BORDERLESS=0 for a normal window.
+if not defined VICTORY_BORDERLESS set "VICTORY_BORDERLESS=1"
 
 rem --- 4 GB VRAM & 16 GB RAM Budget / Fragmentation Control ---
 if not defined VICTORY_TEXTURE_MAX_DIM set "VICTORY_TEXTURE_MAX_DIM=512"
@@ -175,17 +175,16 @@ if not defined VICTORY_SKIP_PIPELINES set "VICTORY_SKIP_PIPELINES=02384a60fda6f2
 
 rem --- Non-RT Lighting / Dynamic Day-Night Ambient & CAS Sharpening ---
 if not defined VICTORY_AMBIENT set "VICTORY_AMBIENT=1.0"
-if not defined VICTORY_AMBIENT_FLOOR set "VICTORY_AMBIENT_FLOOR=0"
+if not defined VICTORY_AMBIENT_FLOOR set "VICTORY_AMBIENT_FLOOR=0.05"
 if not defined VICTORY_AMBIENT_ONCE set "VICTORY_AMBIENT_ONCE=1"
 if not defined VICTORY_AMBIENT_SHADE set "VICTORY_AMBIENT_SHADE=0.5,0.5"
-if not defined VICTORY_AMBIENT_AIR set "VICTORY_AMBIENT_AIR=0"
+if not defined VICTORY_AMBIENT_AIR set "VICTORY_AMBIENT_AIR=2.0"
 if not defined VICTORY_AMBIENT_MOST set "VICTORY_AMBIENT_MOST=3"
 if not defined VICTORY_AMBIENT_SPECULAR set "VICTORY_AMBIENT_SPECULAR=1.0"
-if not defined VICTORY_SHADOW_LIFT set "VICTORY_SHADOW_LIFT=0"
+if not defined VICTORY_SHADOW_LIFT set "VICTORY_SHADOW_LIFT=0.8"
 if not defined VICTORY_SHARPEN set "VICTORY_SHARPEN=0.55"
 
-if not defined VICTORY_LOG if not defined RUST_LOG set "VICTORY_LOG=warn,victory_gpu::host=info,victory_gpu::pipeline::make=info"
-
+if not defined VICTORY_LOG if not defined RUST_LOG set "VICTORY_LOG=warn"
 
 echo [VIctory LITE] Launching "%runner%" ...
 "%runner%" run "%VICTORY_GAME_DIR%\game_scarlett_master.exe" --console series-s --execute
