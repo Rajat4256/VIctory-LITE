@@ -158,6 +158,16 @@ fn mouse_sens() -> f32 {
     *SENS
 }
 
+/// Whether a left click inside the game window locks mouse look, like F2
+/// does (on by default; `VICTORY_CLICK_LOCK=0` turns it off).
+#[cfg(windows)]
+fn click_lock() -> bool {
+    static ON: LazyLock<bool> = LazyLock::new(|| {
+        std::env::var("VICTORY_CLICK_LOCK").map_or(true, |v| parse_env_flag(&v))
+    });
+    *ON
+}
+
 /// Invert mouse Y axis for `VICTORY_KBM_GTA=1` (`VICTORY_MOUSE_INVERT_Y=1`).
 #[cfg(windows)]
 fn mouse_invert_y() -> bool {
@@ -1358,6 +1368,8 @@ mod host {
         mouse_locked: bool,
         just_locked: bool,
         toggle_was_down: bool,
+        lmb_was_down: bool,
+        swallow_click: bool,
         anchor: (i32, i32),
         mouse_last_poll: Option<Instant>,
         mouse_look: MouseLook,
@@ -1389,6 +1401,8 @@ mod host {
             self.mouse_look.reset();
             self.mouse_last_poll = None;
             self.toggle_was_down = false;
+            self.lmb_was_down = false;
+            self.swallow_click = false;
             self.mouse_buttons.reset();
         }
     }
@@ -1498,6 +1512,23 @@ mod host {
                 return PadState::default();
             }
 
+            // A left click inside the window locks mouse look. That click only
+            // locks: it is not passed on as a shot until the button is released.
+            let lmb_now = key_down(0x01);
+            let inside =
+                (c_left..c_right).contains(&pos.x) && (c_top..c_bottom).contains(&pos.y);
+            if click_lock() && !self.mouse_locked && inside && lmb_now && !self.lmb_was_down {
+                self.set_mouse_locked(true, Some(hwnd));
+                self.just_locked = true;
+                self.mouse_look.reset();
+                self.swallow_click = true;
+                tracing::info!("mouse look locked (click)");
+            }
+            self.lmb_was_down = lmb_now;
+            if !lmb_now {
+                self.swallow_click = false;
+            }
+
             let now = Instant::now();
             let dt = self
                 .mouse_last_poll
@@ -1547,10 +1578,13 @@ mod host {
 
             let in_client =
                 (c_left..c_right).contains(&pos.x) && (c_top..c_bottom).contains(&pos.y);
-            let [lmb, rmb, mmb] = self.mouse_buttons.update(
+            let [mut lmb, rmb, mmb] = self.mouse_buttons.update(
                 [key_down(0x01), key_down(0x02), key_down(0x04)],
                 self.mouse_locked || in_client,
             );
+            if self.swallow_click {
+                lmb = false;
+            }
             let mut pad = PadState {
                 right_x,
                 right_y,
